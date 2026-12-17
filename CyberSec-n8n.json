@@ -1,0 +1,866 @@
+{
+  "name": "Nicho News",
+  "nodes": [
+    {
+      "parameters": {
+        "fromEmail": "sabareautomation@gmail.com",
+        "toEmail": "sabarenicholaus@gmail.com",
+        "subject": "={{ $json.subject }} ",
+        "html": "={{ $json.html_body }}",
+        "options": {
+          "bccEmail": "sajinsivarajah@gmail.com"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2144,
+        -2272
+      ],
+      "id": "2f01cab8-db03-4b19-a737-dc79ec812b9a",
+      "name": "Hey Check This Out",
+      "webhookId": "c190fbd6-4ad2-4e62-a719-666368761039",
+      "credentials": {
+        "smtp": {
+          "id": "ExcqGUyWqHOwMwnT",
+          "name": "SabAuto"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        -2272
+      ],
+      "id": "3d18915d-2f52-4e4e-84ff-18673699be4d",
+      "name": "RSS Read"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1d023a83-fc2d-4de2-aa59-c2cd96d47aa9",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "d2e1ec99-47c6-4793-a026-9af0eac1b8ef",
+              "name": "link",
+              "value": "={{ $json.link }}",
+              "type": "string"
+            },
+            {
+              "id": "a3799293-f27f-4d83-8c5d-c9d872e989f9",
+              "name": "content",
+              "value": "={{ $json.content }}",
+              "type": "string"
+            },
+            {
+              "id": "d9718ce7-4091-4e9b-9505-1b405938720e",
+              "name": "isoDate",
+              "value": "={{ $json.isoDate }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        -2272
+      ],
+      "id": "618d1dba-f4df-4f8e-8595-f990cee674ce",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Article Title: {{ $('Edit Fields').item.json.title }}\nArticle Content: {{ $('Edit Fields').item.json.content }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are a Lead Threat Intelligence Analyst.\nAnalyze this article for a busy Security Engineer.\n\n1. Score it (0-10) based on relevance to enterprise security.\n   - 9-10: Critical (Zero-days, active breaches).\n   - 7-8: High (New CVEs, malware analysis).\n   - 0-6: Low (Generic tech news, \"Show HN\", crypto, marketing).\n2. Write a ONE-SENTENCE summary.\n\nReturn ONLY a raw JSON object.\n{\n  \"score\": <number>,\n  \"summary\": \"<string>\",\n  \"category\": \"<string_label>\"\n}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1120,
+        -2272
+      ],
+      "id": "02497306-c296-429b-89a8-f3a32bf464da",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "phi3.5:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        -2016
+      ],
+      "id": "6a25fe45-9701-49f4-9b71-ea2ed64ee2fc",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "aD6jsKeOvrXbtwne",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get the raw text from the AI\nconst aiText = $json.text;\n\n// 1. Clean the text (Remove markdown like ```json )\nconst cleanText = aiText.replace(/```json|```/g, '').trim();\n\ntry {\n  // 2. Parse it into an object\n  const aiData = JSON.parse(cleanText);\n\n  // 3. Return the original article + the new AI data\n  return {\n    json: {\n      ...$('Edit Fields').item.json, // Keeps the title/link/content\n      ai_score: aiData.score,\n      ai_summary: aiData.summary,\n      ai_category: aiData.category\n    }\n  };\n} catch (error) {\n  // If the AI messed up the JSON, treat it as \"Score 0\" (Trash)\n  return {\n    json: {\n      ...$('Edit Fields').item.json,\n      ai_score: 0,\n      ai_error: \"Parsing Failed\"\n    }\n  };\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        -2272
+      ],
+      "id": "3c0b132a-debd-4aa7-86ff-2d9d898d7a94",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "fdd0746e-12d3-4dfb-bcc3-2ebbb54cbeff",
+              "leftValue": "={{ $json.ai_score }}",
+              "rightValue": 7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1696,
+        -2272
+      ],
+      "id": "767d58b1-669b-43e2-b52e-6d10ba014322",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "// CyberSec digest builder.\n// Marks the articles actually emailed as \"seen\" (shared global store, cybersec\n// namespace), sorts by score, caps the count, and suppresses the email when\n// nothing meaningful passed the filter.\nconst CHAIN = 'cybersec';\nconst MAX_SEEN = 6000;\nconst TTL_MS = 14 * 24 * 60 * 60 * 1000;\nconst EMAIL_CAP = 12; // most important items per email\n\nfunction normLink(link) {\n  if (!link) return '';\n  let l = String(link).trim().toLowerCase();\n  l = l.replace(/^https?:\\/\\//, '');\n  l = l.replace(/^www\\./, '');\n  l = l.replace(/[?#].*$/, '');\n  l = l.replace(/\\/+$/, '');\n  return l;\n}\nfunction normTitle(t) {\n  if (!t) return '';\n  let s = String(t).trim().toLowerCase();\n  s = s.replace(/^(ap|reuters|the hill|thehill|the register|bleepingcomputer|arstechnica|the verge|cisa)\\s*[\\-:\\u2013]\\s*/,'');\n  s = s.replace(/[^a-z0-9]+/g, ' ').trim();\n  s = s.replace(/\\s+/g, ' ');\n  return s;\n}\nfunction keyFor(a) {\n  const link = normLink(a.link);\n  const title = normTitle(a.title);\n  if (link) return 'l:' + link;\n  if (title) return 't:' + title;\n  return 'x:' + ((a.title||'') + '|' + (a.link||''));\n}\n\n// 1. Articles that survived the score filter (ai_score >= 7).\nlet articles = items.map(item => item.json);\n\n// 2. Most meaningful first, then newest.\narticles.sort((a, b) => ((b.ai_score||0) - (a.ai_score||0)) || (recency(b) - recency(a)));\narticles = articles.slice(0, EMAIL_CAP);\n\nfunction recency(a) { const d = a.isoDate ? Date.parse(a.isoDate) : NaN; return isNaN(d)?0:d; }\n\n// 3. Persist the seen-store (shared global, cybersec namespace) so these are never re-reported.\nconst sd = $getWorkflowStaticData('global');\nsd[CHAIN] = sd[CHAIN] || {};\nconst seen = sd[CHAIN];\nconst now = Date.now();\nfor (const a of articles) {\n  const k = keyFor(a);\n  if (k) seen[k] = now;\n}\n// prune expired + cap size\nconst keys = Object.keys(seen);\nfor (const k of keys) { if (now - (seen[k]||0) > TTL_MS) delete seen[k]; }\nconst allKeys = Object.keys(seen);\nif (allKeys.length > MAX_SEEN) {\n  const arr = allKeys.map(k => [k, seen[k]]).sort((x,y)=>y[1]-x[1]).slice(0, MAX_SEEN);\n  const keep = new Set(arr.map(z=>z[0]));\n  for (const k of Object.keys(seen)) { if (!keep.has(k)) delete seen[k]; }\n}\n\n// 4. No meaningful news? Don't send an empty digest.\nif (articles.length === 0) {\n  return [{ json: { has_content: false, subject: 'no-op', html_body: '' } }];\n}\n\n// 5. Build the HTML email.\nconst date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\nlet html = `\n<div style=\"font-family: Helvetica, Arial, sans-serif; max-width: 600px; margin: auto; color: #333;\">\n  <div style=\"background: #2c3e50; padding: 20px; border-radius: 4px 4px 0 0;\">\n    <h2 style=\"color: #fff; margin: 0;\">\\u{1F6E1}\\uFE0F Intel Digest: ${date}</h2>\n  </div>\n  <div style=\"border: 1px solid #ddd; padding: 20px;\">\n`;\nfor (const article of articles) {\n  const isCrit = (article.ai_score || 0) >= 9;\n  const color = isCrit ? '#d9534f' : '#007bff';\n  html += `\n  <div style=\"margin-bottom: 25px; border-left: 4px solid ${color}; padding-left: 15px;\">\n    <div style=\"color: ${color}; font-weight: bold; font-size: 11px; text-transform: uppercase;\">\n      ${article.ai_category || 'General'} \\u2022 Score: ${article.ai_score}/10\n    </div>\n    <h3 style=\"margin: 5px 0;\">\n      <a href=\"${article.link}\" style=\"text-decoration: none; color: #2c3e50;\">${article.title}</a>\n    </h3>\n    <p style=\"margin: 5px 0; color: #555; font-size: 14px;\">\n      ${article.ai_summary || article.content.substring(0, 150) + '...'}\n    </p>\n  </div>\n  `;\n}\nhtml += `</div>\n<div style=\"text-align: center; padding: 10px; font-size: 12px; color: #999;\">\n  Generated by NichoPi | ${articles.length} Articles\n</div></div>`;\n\nreturn [{ json: { has_content: true, html_body: html, subject: `Intel Digest: ${articles.length} Updates (${date})` } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        -2272
+      ],
+      "id": "ca797d1c-f348-4543-9831-62a7a2ddc6aa",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7,
+              "triggerAtMinute": 42
+            },
+            {
+              "triggerAtHour": 16,
+              "triggerAtMinute": 42
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        -2272
+      ],
+      "id": "aa5bccff-92fd-4636-850b-cda5f63873a3",
+      "name": "CyberSec/IT News Timer",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cross-run dedup for the news digest.\n// - Drops articles already reported in a previous run (persisted in node static data).\n// - Dedupes within this run by normalized link, falling back to normalized title.\n// - Sorts newest-first (RSS isoDate).\n// - Caps the pool sent to the LLM so the 4070 Ti isn't hammered.\n// NOTE: this node only READS the seen-store. Marking articles as \"seen\" happens in\n// the email-builder node AFTER they actually get emailed, so a failed LLM run never\n// swallows the day's news.\nconst POOL_CAP = 40; // max unique articles handed to the LLM per run\n\nfunction normLink(link) {\n  if (!link) return '';\n  let l = String(link).trim().toLowerCase();\n  l = l.replace(/^https?:\\/\\//, '');\n  l = l.replace(/^www\\./, '');\n  l = l.replace(/[?#].*$/, ''); // strip query + fragment (Google News adds tokens)\n  l = l.replace(/\\/+$/, '');\n  return l;\n}\nfunction normTitle(t) {\n  if (!t) return '';\n  let s = String(t).trim().toLowerCase();\n  // Strip wire-service prefixes so \"AP - Foo\" and \"Foo\" match\n  s = s.replace(/^(ap|reuters|the hill|thehill|the register|bleepingcomputer|arstechnica|the verge|cisa)\\s*[\\-:\\u2013]\\s*/,'');\n  s = s.replace(/[^a-z0-9]+/g, ' ').trim();\n  s = s.replace(/\\s+/g, ' ');\n  return s;\n}\nfunction keyFor(a) {\n  const link = normLink(a.link);\n  const title = normTitle(a.title);\n  if (link) return 'l:' + link;\n  if (title) return 't:' + title;\n  return 'x:' + ((a.title||'') + '|' + (a.link||''));\n}\nfunction recency(a) {\n  const d = a.isoDate ? Date.parse(a.isoDate) : NaN;\n  return isNaN(d) ? 0 : d;\n}\n\n// 1. Load the persistent seen-store (shared 'global' scope, namespaced by chain).\nconst CHAIN = 'cybersec';\nconst sd = $getWorkflowStaticData('global');\nconst seen = sd[CHAIN] || {};\n\n// 2. Filter: within-run dups + already-seen.\nconst out = [];\nconst seenThisRun = new Set();\nfor (const it of items) {\n  const a = it.json;\n  const key = keyFor(a);\n  if (!key) continue;\n  if (seenThisRun.has(key)) continue; // same article twice in this batch\n  if (seen[key]) continue;            // already reported in a past run\n  seenThisRun.add(key);\n  out.push(it);\n}\n\n// 3. Newest first (articles without a date sink to the end, stable).\nout.sort((a, b) => recency(b.json) - recency(a.json));\n\n// 4. Cap the scoring pool.\nreturn out.slice(0, POOL_CAP);\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -2272
+      ],
+      "id": "2f345883-1433-4b1f-9acb-df24cba8a394",
+      "name": "Remove Duplicates"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The \"Intelligence Source\" List\nreturn [\n  { json: { url: \"https://hnrss.org/newest?q=security+OR+breach\" } }, // Filtered HN\n  { json: { url: \"https://www.bleepingcomputer.com/feed/\" } },\n  { json: { url: \"https://www.theregister.com/security/headlines.atom\" } },\n  { json: { url: \"https://news.google.com/rss/search?q=site:cisa.gov%20when:1d\" } }, \n  ];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -2272
+      ],
+      "id": "68e43f77-d5ef-40cb-9893-8c7e0ecd4031",
+      "name": "Pull from sources"
+    },
+    {
+      "parameters": {
+        "fromEmail": "sabareautomation@gmail.com",
+        "toEmail": "sabarenicholaus@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2144,
+        -1120
+      ],
+      "id": "1a44f374-d414-48f2-b0e6-380bcc210aea",
+      "name": "Hey Check This Out1",
+      "webhookId": "c190fbd6-4ad2-4e62-a719-666368761039",
+      "credentials": {
+        "smtp": {
+          "id": "ExcqGUyWqHOwMwnT",
+          "name": "SabAuto"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        -1216
+      ],
+      "id": "277e0915-0ada-4f7b-ac54-c5638e535755",
+      "name": "RSS Read1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1d023a83-fc2d-4de2-aa59-c2cd96d47aa9",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "d2e1ec99-47c6-4793-a026-9af0eac1b8ef",
+              "name": "link",
+              "value": "={{ $json.link }}",
+              "type": "string"
+            },
+            {
+              "id": "a3799293-f27f-4d83-8c5d-c9d872e989f9",
+              "name": "content",
+              "value": "={{ $json.content }}",
+              "type": "string"
+            },
+            {
+              "id": "38cf5be7-dbfc-44d6-874e-da10ce45dc1f",
+              "name": "isoDate",
+              "value": "={{ $json.isoDate }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        -1216
+      ],
+      "id": "7417abc2-9676-437e-94cb-590745613918",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Article Title: {{ $('Edit Fields1').item.json.title }}\nArticle Content: {{ $('Edit Fields1').item.json.content }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are a Neutral Intelligence Officer providing a morning briefing.\nYour goal is to summarize complex events objectively.\n\nINSTRUCTIONS:\n1. CATEGORIZE the article:\n   - \"Technology\": Major tech launches, corporate moves, AI regulation.\n   - \"Politics\": US legislation, elections, White House activity.\n   - \"Conflict\": Updates on Gaza/Israel, Ukraine, or other geopolitical crises.\n   - \"Other\": Anything else.\n\n2. SCORE it (0-10) on global importance:\n   - 9-10: Major escalation in war, passed legislation, massive tech industry shift.\n   - 0-5: Opinion pieces, minor rumors, gadget reviews.\n\n3. SUMMARIZE:\n   - Write exactly one sentence.\n   - For CONFLICT news: Focus on confirmed events (who, what, where). Avoid emotional language.\n   - For POLITICS: Focus on the outcome/action, not the rhetoric.\n\nYou are a JSON machine. Do not speak. Do not say 'Here is the JSON'. Output ONLY the raw JSON object and nothing else.\nReturn JSON ONLY:\n{\n  \"score\": <number>,\n  \"category\": \"<category_label>\",\n  \"summary\": \"<neutral_summary>\"\n}"
+            }
+          ]
+        },
+        "batching": {
+          "batchSize": 10,
+          "delayBetweenBatches": 60000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1568,
+        -1520
+      ],
+      "id": "8de9a2ce-30de-4c56-b1f4-4099a3fa1e35",
+      "name": "Basic LLM Chain1",
+      "retryOnFail": false,
+      "waitBetweenTries": 5000,
+      "maxTries": 5
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get the raw text from the AI\nconst aiText = $json.text;\n\n// 1. Clean the text (Remove markdown like ```json )\nconst cleanText = aiText.replace(/```json|```/g, '').trim();\n\ntry {\n  // 2. Parse it into an object\n  const aiData = JSON.parse(cleanText);\n\n  // 3. Return the original article + the new AI data\n  return {\n    json: {\n      ...$('Edit Fields1').item.json, // Keeps the title/link/content\n      ai_score: aiData.score,\n      ai_summary: aiData.summary,\n      ai_category: aiData.category\n    }\n  };\n} catch (error) {\n  // If the AI messed up the JSON, treat it as \"Score 0\" (Trash)\n  return {\n    json: {\n      ...$('Edit Fields1').item.json,\n      ai_score: 0,\n      ai_error: \"Parsing Failed\"\n    }\n  };\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        -1408
+      ],
+      "id": "704aed12-0eb8-44be-8e19-1788edc13ecd",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "fdd0746e-12d3-4dfb-bcc3-2ebbb54cbeff",
+              "leftValue": "={{ $json.ai_score }}",
+              "rightValue": 6,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1632,
+        -1120
+      ],
+      "id": "ea57e2c3-b8bd-4207-ba22-2c7c869d1dd4",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tech & Politics digest builder.\n// Marks the articles actually emailed as \"seen\" (shared global store, politics\n// namespace), sorts by score, caps the count, and suppresses the email when\n// nothing meaningful passed the filter.\nconst CHAIN = 'politics';\nconst MAX_SEEN = 6000;\nconst TTL_MS = 14 * 24 * 60 * 60 * 1000;\nconst EMAIL_CAP = 10; // most important items per email\n\nfunction normLink(link) {\n  if (!link) return '';\n  let l = String(link).trim().toLowerCase();\n  l = l.replace(/^https?:\\/\\//, '');\n  l = l.replace(/^www\\./, '');\n  l = l.replace(/[?#].*$/, '');\n  l = l.replace(/\\/+$/, '');\n  return l;\n}\nfunction normTitle(t) {\n  if (!t) return '';\n  let s = String(t).trim().toLowerCase();\n  s = s.replace(/^(ap|reuters|the hill|thehill|the register|bleepingcomputer|arstechnica|the verge|cisa)\\s*[\\-:\\u2013]\\s*/,'');\n  s = s.replace(/[^a-z0-9]+/g, ' ').trim();\n  s = s.replace(/\\s+/g, ' ');\n  return s;\n}\nfunction keyFor(a) {\n  const link = normLink(a.link);\n  const title = normTitle(a.title);\n  if (link) return 'l:' + link;\n  if (title) return 't:' + title;\n  return 'x:' + ((a.title||'') + '|' + (a.link||''));\n}\n\n// 1. Articles that survived the score filter (ai_score >= 6).\nlet articles = items.map(item => item.json);\n\n// 2. Most meaningful first, then newest.\nfunction recency(a) { const d = a.isoDate ? Date.parse(a.isoDate) : NaN; return isNaN(d)?0:d; }\narticles.sort((a, b) => ((b.ai_score||0) - (a.ai_score||0)) || (recency(b) - recency(a)));\narticles = articles.slice(0, EMAIL_CAP);\n\n// 3. Persist the seen-store (shared global, politics namespace).\nconst sd = $getWorkflowStaticData('global');\nsd[CHAIN] = sd[CHAIN] || {};\nconst seen = sd[CHAIN];\nconst now = Date.now();\nfor (const a of articles) {\n  const k = keyFor(a);\n  if (k) seen[k] = now;\n}\nconst keys = Object.keys(seen);\nfor (const k of keys) { if (now - (seen[k]||0) > TTL_MS) delete seen[k]; }\nconst allKeys = Object.keys(seen);\nif (allKeys.length > MAX_SEEN) {\n  const arr = allKeys.map(k => [k, seen[k]]).sort((x,y)=>y[1]-x[1]).slice(0, MAX_SEEN);\n  const keep = new Set(arr.map(z=>z[0]));\n  for (const k of Object.keys(seen)) { if (!keep.has(k)) delete seen[k]; }\n}\n\n// 4. No meaningful news? Don't send an empty digest.\nif (articles.length === 0) {\n  return [{ json: { has_content: false, subject: 'no-op', html_body: '' } }];\n}\n\n// 5. Build the HTML email.\nconst date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\nlet html = `\n<div style=\"font-family: Helvetica, Arial, sans-serif; max-width: 600px; margin: auto; color: #333;\">\n  <div style=\"background: #2c3e50; padding: 20px; border-radius: 4px 4px 0 0;\">\n    <h2 style=\"color: #fff; margin: 0;\">\\u{1F30D} Global Briefing: Tech & Politics</h2>\n  </div>\n  <div style=\"border: 1px solid #ddd; padding: 20px;\">\n`;\nfor (const article of articles) {\n  const isCrit = (article.ai_score || 0) >= 9;\n  const color = isCrit ? '#d9534f' : '#007bff';\n  html += `\n  <div style=\"margin-bottom: 25px; border-left: 4px solid ${color}; padding-left: 15px;\">\n    <div style=\"color: ${color}; font-weight: bold; font-size: 11px; text-transform: uppercase;\">\n      ${article.ai_category || 'General'} \\u2022 Score: ${article.ai_score}/10\n    </div>\n    <h3 style=\"margin: 5px 0;\">\n      <a href=\"${article.link}\" style=\"text-decoration: none; color: #2c3e50;\">${article.title}</a>\n    </h3>\n    <p style=\"margin: 5px 0; color: #555; font-size: 14px;\">\n      ${article.ai_summary || article.content.substring(0, 150) + '...'}\n    </p>\n  </div>\n  `;\n}\nhtml += `</div>\n<div style=\"text-align: center; padding: 10px; font-size: 12px; color: #999;\">\n  Generated by NichoPi | ${articles.length} Articles\n</div></div>`;\n\nreturn [{ json: { has_content: true, html_body: html, subject: `Tech and Politics Digest: ${articles.length} Updates (${date})` } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        -1120
+      ],
+      "id": "d1347c50-f3f0-497c-ae18-9163ddf9a8d9",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cross-run dedup for the news digest.\n// - Drops articles already reported in a previous run (persisted in node static data).\n// - Dedupes within this run by normalized link, falling back to normalized title.\n// - Sorts newest-first (RSS isoDate).\n// - Caps the pool sent to the LLM so the 4070 Ti isn't hammered.\n// NOTE: this node only READS the seen-store. Marking articles as \"seen\" happens in\n// the email-builder node AFTER they actually get emailed, so a failed LLM run never\n// swallows the day's news.\nconst POOL_CAP = 40; // max unique articles handed to the LLM per run\n\nfunction normLink(link) {\n  if (!link) return '';\n  let l = String(link).trim().toLowerCase();\n  l = l.replace(/^https?:\\/\\//, '');\n  l = l.replace(/^www\\./, '');\n  l = l.replace(/[?#].*$/, ''); // strip query + fragment (Google News adds tokens)\n  l = l.replace(/\\/+$/, '');\n  return l;\n}\nfunction normTitle(t) {\n  if (!t) return '';\n  let s = String(t).trim().toLowerCase();\n  // Strip wire-service prefixes so \"AP - Foo\" and \"Foo\" match\n  s = s.replace(/^(ap|reuters|the hill|thehill|the register|bleepingcomputer|arstechnica|the verge|cisa)\\s*[\\-:\\u2013]\\s*/,'');\n  s = s.replace(/[^a-z0-9]+/g, ' ').trim();\n  s = s.replace(/\\s+/g, ' ');\n  return s;\n}\nfunction keyFor(a) {\n  const link = normLink(a.link);\n  const title = normTitle(a.title);\n  if (link) return 'l:' + link;\n  if (title) return 't:' + title;\n  return 'x:' + ((a.title||'') + '|' + (a.link||''));\n}\nfunction recency(a) {\n  const d = a.isoDate ? Date.parse(a.isoDate) : NaN;\n  return isNaN(d) ? 0 : d;\n}\n\n// 1. Load the persistent seen-store (shared 'global' scope, namespaced by chain).\nconst CHAIN = 'politics';\nconst sd = $getWorkflowStaticData('global');\nconst seen = sd[CHAIN] || {};\n\n// 2. Filter: within-run dups + already-seen.\nconst out = [];\nconst seenThisRun = new Set();\nfor (const it of items) {\n  const a = it.json;\n  const key = keyFor(a);\n  if (!key) continue;\n  if (seenThisRun.has(key)) continue; // same article twice in this batch\n  if (seen[key]) continue;            // already reported in a past run\n  seenThisRun.add(key);\n  out.push(it);\n}\n\n// 3. Newest first (articles without a date sink to the end, stable).\nout.sort((a, b) => recency(b.json) - recency(a.json));\n\n// 4. Cap the scoring pool.\nreturn out.slice(0, POOL_CAP);\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -1216
+      ],
+      "id": "3f97813a-377e-4678-aa5e-24f70c87d3af",
+      "name": "Remove Duplicates1"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  // --- US POLITICS (Wire Services Only) ---\n  // We filter Google News to ONLY show results from AP and Reuters\n  { json: { url: \"https://news.google.com/rss/search?q=site:apnews.com/politics+OR+site:reuters.com/world/us&ceid=US:en&hl=en-US&gl=US\" } },\n  \n  // --- THE HILL (Center-focused legislative news) ---\n  // Good for tracking specific bills/laws without the fluff\n  { json: { url: \"https://thehill.com/homenews/feed/\" } },\n\n  // --- GAZA / GLOBAL CONFLICT (Neutral Wires) ---\n  // Restricts conflict news to AP/Reuters to avoid propaganda from either side\n  { json: { url: \"https://news.google.com/rss/search?q=(Gaza+OR+Israel+OR+Ukraine)+site:apnews.com+OR+site:reuters.com+when:1d&ceid=US:en&hl=en-US&gl=US\" } },\n\n  // --- GENERAL TECH (High Signal) ---\n  { json: { url: \"https://arstechnica.com/feed/\" } },\n  { json: { url: \"https://www.theverge.com/rss/index.xml\" } }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -1216
+      ],
+      "id": "36808dbb-d86f-469c-b470-f5296827e905",
+      "name": "Pull from sources1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        -1216
+      ],
+      "id": "785b669f-68c4-4877-87ad-8043557c1804",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "model": "phi3.5:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        -1360
+      ],
+      "id": "706b3dd5-adf5-4f08-8cdd-226c45a605d8",
+      "name": "Ollama Chat Model1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "aD6jsKeOvrXbtwne",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tech & Politics: pick which articles to score.\n// Was: random shuffle, keep 30 (a major story could be randomly skipped).\n// Now: sort newest-first (RSS isoDate) and keep the freshest 30 — deterministic,\n// and \"fresh\" is a good proxy for \"meaningful/developing\". Articles with no date\n// sink to the end. Keeps the 4070 Ti load bounded.\nconst CAP = 30;\n\nfunction recency(a) {\n  const d = a.isoDate ? Date.parse(a.isoDate) : NaN;\n  return isNaN(d) ? 0 : d;\n}\n\nconst sorted = items\n  .map((it) => it.json)\n  .sort((x, y) => recency(y) - recency(x));\n\nreturn sorted.slice(0, CAP).map((j) => ({ json: j }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -1216
+      ],
+      "id": "9cb143b5-250d-4b69-8fc7-589832328ed7",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8,
+              "triggerAtMinute": 12
+            },
+            {
+              "triggerAtHour": 17,
+              "triggerAtMinute": 12
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        -1216
+      ],
+      "id": "457f3d04-c5cb-47a9-945f-f9b4d28723cc",
+      "name": "Politics News Timer",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3e98a058-fc45-4282-abe8-9d44bf339443",
+              "leftValue": "={{ $json.has_content }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7fa32c5a-485f-4b09-9be6-48472cf3c5ce",
+      "name": "Send if content",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2368,
+        -2272
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "17089c41-edaa-4dec-805a-6990ca44ecce",
+              "leftValue": "={{ $json.has_content }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "67c77b53-7396-46f4-aa64-2d898d44811a",
+      "name": "Send if content1",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2368,
+        -1120
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hey Check This Out": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Send if content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CyberSec/IT News Timer": {
+      "main": [
+        [
+          {
+            "node": "Pull from sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull from sources": {
+      "main": [
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Send if content1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull from sources1": {
+      "main": [
+        [
+          {
+            "node": "RSS Read1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Politics News Timer": {
+      "main": [
+        [
+          {
+            "node": "Pull from sources1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send if content": {
+      "main": [
+        [
+          {
+            "node": "Hey Check This Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send if content1": {
+      "main": [
+        [
+          {
+            "node": "Hey Check This Out1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "versionId": "e9cf7ea7-dd5a-4b51-a294-f9125572f63c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5e2540934ff03810a22981946b2ed331c5e2cb75357689f748821b376a93f825"
+  },
+  "nodeGroups": [],
+  "id": "FvR5SurgEXwapvQU",
+  "tags": []
+}
